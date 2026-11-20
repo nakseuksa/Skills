@@ -446,13 +446,26 @@ class TestWaveWorkflow(unittest.TestCase):
             # ch01 has 2 Qs + 2 imgs * 0.5 = weight 3.0 -> wave 1; ch03 weight 4.0 -> wave 2
             self.assertEqual(waves, {1: [1], 2: [3]})
 
-            # Test waves.json compatibility (nested and flat)
+            # Test waves.json compatibility (nested list, flat list, and object format)
             w_nested = staging / "waves_nested.json"
             w_nested.write_text(json.dumps({"waves": {"1": [1, 3]}}), encoding="utf-8")
             self.assertEqual(ns["load_waves_from_file"](w_nested), {1: [1, 3]})
             w_flat = staging / "waves_flat.json"
             w_flat.write_text(json.dumps({"1": [1], "2": [3]}), encoding="utf-8")
             self.assertEqual(ns["load_waves_from_file"](w_flat), {1: [1], 2: [3]})
+            w_obj = staging / "waves_obj.json"
+            w_obj.write_text(
+                json.dumps(
+                    {
+                        "waves": {
+                            "1": {"chapters": [1, 2], "total_questions": 20},
+                            "2": {"chapters": [3], "total_questions": 15},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(ns["load_waves_from_file"](w_obj), {1: [1, 2], 2: [3]})
 
             # Test dynamic missing hint detection in enrich & review prompts
             raw_ch1 = ns["load_jsonl"](staging / "ch01_raw.jsonl")

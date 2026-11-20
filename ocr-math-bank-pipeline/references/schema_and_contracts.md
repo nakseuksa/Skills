@@ -148,15 +148,40 @@ images:
 ## 4. `staging/waves.json` 与 `staging/wave_state.json`
 
 ### `staging/waves.json`（波次规划文件）
-由 `init_project.py --plan-waves` 生成，供通用 `wave_workflow.py` 读取各波次章节分配：
+由 `init_project.py --plan-waves` 自动生成，供通用 `wave_workflow.py` 读取各波次章节分配；`waves` 下各波次键的值为整数章节数组（如 `"1": [2, 3, 4]`），波次与分章统计信息存放在 `wave_summaries` 与 `chapter_stats` 中（注：`wave_workflow.py` 亦兼容手写对象 `{"chapters": [...]}`）：
 
 ```json
 {
   "version": 1,
-  "wave_target_qs": 250,
+  "book_name": "明心数学资优生大题典",
+  "wave_target_qs": 250.0,
+  "image_weight": 0.5,
+  "excluded_chapters": [],
+  "empty_chapters": [26],
   "waves": {
-    "1": {"chapters": [2, 3, 4], "total_questions": 240, "questions_with_images": 7}
-  }
+    "1": [2, 3, 4]
+  },
+  "wave_summaries": [
+    {
+      "wave": 1,
+      "chapters": [2, 3, 4],
+      "chapter_count": 3,
+      "questions": 135,
+      "questions_with_images": 2,
+      "images": 5,
+      "weight": 137.5
+    }
+  ],
+  "chapter_stats": {
+    "2": {
+      "chapter": 2,
+      "questions": 11,
+      "questions_with_images": 0,
+      "images": 0,
+      "weight": 11.0
+    }
+  },
+  "generated_at": "2026-11-20T14:30:00Z"
 }
 ```
 
@@ -199,9 +224,10 @@ images:
 ## 5. `taxonomy.yaml` 定制规范
 
 新书定制 `taxonomy.yaml` 时须保持以下机器可解析结构（见 [taxonomy_template.yaml](../resources/taxonomy_template.yaml)）：
-1. **`domains`**：每项含 `name`、`book_chapters`（整数列表）、`desc`；支持跨章映射如 `cross_ref_sections`（例：第 35.3 节改标 `逻辑推理`）。
-2. **`topics`**：按 `domain` 名称分组，每项含 `name`、`desc`、`chapters`（支持 `"28.1"` 小节级或 `"8"` 整章级前缀自动继承）。
-3. **`methods`**：严格分两级：`通用数学思想`（列表）与 `专项解题模型与技巧`（按板块分组的字典），打标时由 LLM 平铺选入 `tags.method`；`topic` 与 `method` 语义正交不重名（`topic` 回答“考什么场景/模型”，`method` 回答“用什么思想/招式破局”）。
-4. **`difficulty`**：`level: 1..4`（整数）与 `name`（如 `1-基础`）。
-5. **`visual`**：必须包含 `"纯文字"`（`require_vision: false`）及其他多模态类型（`require_vision: true`）。
-6. **`format`**：每项含 `name` 与 `regex_hints`，供 Stage 1 按优先级正则预判 `format_hint`。
+1. **`chapter_mapping`（顶层章节映射示例）**：模板顶层提供 `chapter_mapping.<章号>`（含 `chapter_title`、`domain`、`candidate_topics`）映射示例，供新书 Stage 1 `extract_raw.py` 快速查表继承每章主板块与候选专题。
+2. **`domains`**：每项含 `name`、`desc` 及可定制章节槽位 `book_chapters`（模板预置 `book_chapters: []` 空列表槽位，可按需填入整数章节列表；亦支持跨章映射 `cross_ref_sections`，如第 35.3 节改标 `逻辑推理`）。
+3. **`topics`**：按 `domain` 名称分组，每项含 `name`、`desc` 及可定制小节/章节槽位 `chapters`（模板预置 `chapters: []` 空列表槽位，可填入 `"28.1"` 小节级或 `"8"` 整章级前缀用于自动继承）。
+4. **`methods`**：默认采用双层分组结构（`通用数学思想` + `专项解题模型与技巧`），且 `validate_enriched.py` 同时兼容任意自定义分组字典或平铺列表；打标时统一由 LLM 平铺写入 `tags.method`。`topic` 与 `method` 语义正交不重名（`topic` 回答“考什么场景/模型”，`method` 回答“用什么思想/招式破局”）。
+5. **`difficulty`**：`level: 1..4`（整数）与 `name`（如 `1-基础`）。
+6. **`visual`**：必须包含 `"纯文字"`（`require_vision: false`）及其他多模态类型（`require_vision: true`）。
+7. **`format`**：每项含 `name` 与 `regex_hints`，供 Stage 1 按优先级正则预判 `format_hint`。

@@ -338,8 +338,10 @@ def plan_balanced_waves(
 
 def load_waves_from_file(waves_path: Path) -> dict[int, list[int]]:
     """
-    Load waves mapping from `staging/waves.json`, supporting both
-    `{"waves": {"1": [..], ...}}` and `{"1": [..], ...}`.
+    Load waves mapping from `staging/waves.json`, supporting:
+      - `{"waves": {"1": [2, 3, 4], ...}}`
+      - `{"waves": {"1": {"chapters": [2, 3, 4], ...}, ...}}`
+      - `{"1": [2, 3, 4], ...}` or `{"1": {"chapters": [2, 3, 4], ...}}`
     """
     raw = json.loads(waves_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
@@ -347,8 +349,12 @@ def load_waves_from_file(waves_path: Path) -> dict[int, list[int]]:
     waves_obj = raw["waves"] if isinstance(raw.get("waves"), dict) else raw
     parsed: dict[int, list[int]] = {}
     for k, v in waves_obj.items():
-        if str(k).isdigit() and isinstance(v, list):
+        if not str(k).isdigit():
+            continue
+        if isinstance(v, list):
             parsed[int(k)] = [int(c) for c in v]
+        elif isinstance(v, dict) and isinstance(v.get("chapters"), list):
+            parsed[int(k)] = [int(c) for c in v["chapters"]]
     return parsed
 
 
