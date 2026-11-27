@@ -72,6 +72,10 @@ class ValidatorTests(unittest.TestCase):
         for n in range(16):
             self.assertEqual(text.count(f'\n## {n}. '), 1)
 
+    def test_non_a3_section_budget_is_enforced(self):
+        self.append('references/21-class-kinds.md', '超' * 1500)
+        self.assertTrue(any('21-class-kinds.md' in e and '超过' in e for e in self.issues()))
+
 
 if __name__ == '__main__':
     unittest.main()

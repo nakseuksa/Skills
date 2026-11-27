@@ -1,5 +1,5 @@
 ---
-skill: pragmatic-ood-architect-v2
+skill: pragmatic-ood-architect
 schema: 2
 language: null
 entry: null
@@ -12,7 +12,7 @@ updated: null
 
 # OOD 设计蓝图
 
-<!-- 首次写入前填当日 ISO 日期与已知值。language: java17|ts-server；entry: greenfield|refactor；tier: light|standard|strict；未知留 null。current_activity 写下一步实际要做的 T、R0、A0…A5 或 done；合并活动写当前焦点，另一项写入下一步。回溯时 return_to 保存 {activity: A4, component: <原焦点>}，完成后置 null。 -->
+<!-- 首次写入前填当日 ISO 日期与已知值。language: java17|java21|ts-server；entry: greenfield|refactor；tier: light|standard|strict；未知留 null。current_activity 写下一步实际要做的 T、R0、A0…A5 或 done；合并活动写当前焦点，另一项写入下一步。回溯时 return_to 保存 {activity: A4, component: <原焦点>}，完成后置 null。 -->
 
 ## 0. 状态摘要
 - 最近已确认：
@@ -52,14 +52,17 @@ updated: null
 |---|---|---|---|
 
 ## 11. 决策日志
+<!-- 状态枚举：有效 | 已推翻（推翻时必填末列：推翻原因、触发活动与后继决策编号）。 -->
 | 编号 | 活动 / 焦点 | 已确认决策 | 理由 / 证据 / 出处 | 否决的备选 | 状态 | 推翻原因、触发活动 / 后继 |
 |---|---|---|---|---|---|---|
 
 ## 12. 假设清单
+<!-- 状态枚举：待验证 | 已确认（附关联决策编号或已核实事实） | 已证伪（附修正或回溯说明）。 -->
 | 编号 | 活动 / 焦点 | 假设及依据 | 如何验证 / 若错的影响 | 状态 / 结论 |
 |---|---|---|---|---|
 
 ## 13. 未决问题
+<!-- 状态枚举：待确认 | 已关闭（附结论，纯事实澄清不占决策编号）。 -->
 | 编号 | 活动 / 焦点 | 问题 | 阻塞什么 | 状态 / 结论 |
 |---|---|---|---|---|
 

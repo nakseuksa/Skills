@@ -7,7 +7,7 @@
 **助手**：已确认并保存 `D-001`；下次从“降级时怎样处理管家绑定”继续，不重新讨论是否继承。
 
 ```yaml
-skill: pragmatic-ood-architect-v2
+skill: pragmatic-ood-architect
 schema: 2
 language: java17
 entry: refactor

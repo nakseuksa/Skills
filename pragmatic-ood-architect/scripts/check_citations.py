@@ -21,6 +21,16 @@ LINES = {
        '03-sealed-payment-java17', '04-refactor-spring-monolith', '05-resume')},
 }
 SECTION_GROUPS = {
+    'references/10-activities.md': r'^### (?:T|R0|A\d)\b',
+    'references/20-primitives.md': r'^### P\d+\b',
+    'references/21-class-kinds.md': r'^## \d+\.',
+    'references/30-litmus.md': r'^## L\d+\b',
+    'references/31-tradeoffs.md': r'^## 权衡',
+    'references/50-java17.md': r'^(?:## [1345]\.|### )',
+    'references/51-ts-server.md': r'^(?:## [134]\.|### )',
+    'references/60-checklists.md': r'^## ',
+}
+A3_ROUTE_GROUPS = {
     'references/10-activities.md': r'^### A3\b',
     'references/30-litmus.md': r'^## L\d+\b',
     'references/20-primitives.md': r'^### P\d+\b',
@@ -134,7 +144,11 @@ def validate(root):
                 elif url.fragment and unquote(url.fragment) not in ids.get(target, set()):
                     errors.append(f'{rel}:{i+1}: 找不到标题或显式锚点 {link}')
 
-    activity, litmus, primitive, tradeoff = (peaks[k] for k in SECTION_GROUPS)
+    a3_peaks = {
+        rel: max((n for _, n in section_sizes((root / rel).read_text(encoding='utf-8'), pat)), default=0)
+        for rel, pat in A3_ROUTE_GROUPS.items()
+    }
+    activity, litmus, primitive, tradeoff = (a3_peaks[k] for k in A3_ROUTE_GROUPS)
     a3 = activity + litmus + max(primitive, tradeoff)
     if a3 > A3_LIMIT:
         errors.append(f'A3 路径 {a3} 字节，超过 {A3_LIMIT}')

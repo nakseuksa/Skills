@@ -1,16 +1,16 @@
-# Pragmatic OOD Architect v2
+# Pragmatic OOD Architect · v2
 
-独立的 Agent Skill。与原版并排放置即可；不需要覆盖安装、迁移旧蓝图或修改项目配置。入口是 [SKILL.md](./SKILL.md)。
+独立的 Agent Skill（`name: pragmatic-ood-architect`，蓝图协议 `schema: 2`）。与旧版并排放置或直接安装均可；不覆盖迁移旧版蓝图。入口是 [SKILL.md](./SKILL.md)。
 
 ## 临时试用（Pi）
 
 在**要讨论的项目**里启动会话，以绝对路径显式加载本目录。例如：
 
 ```sh
-pi --no-skills --skill "$HOME/0_work/pragmatic-ood-architect-v2"
+pi --no-skills --skill "$HOME/0_work/pragmatic-ood-architect"
 ```
 
-输入 `/skill:pragmatic-ood-architect-v2 帮我看这个类关系，只讨论，不写文件。`。这只影响本次启动。`--no-skills` 用于对比试用时排除其他自动发现的 Skill，平常可省略。
+输入 `/skill:pragmatic-ood-architect 帮我看这个类关系，只讨论，不写文件。`。这只影响本次启动。`--no-skills` 用于对比试用时排除其他自动发现的 Skill，平常可省略。
 
 ## 三个行为验收场景
 
@@ -24,13 +24,14 @@ pi --no-skills --skill "$HOME/0_work/pragmatic-ood-architect-v2"
 
 ## 离线检查
 
-在本目录运行。文档检查只需要 Python 3.9+；行为样例另需 JDK 17+、Node 和 TypeScript 4.9+ 的 `tsc`。不会联网安装依赖，临时编译产物自动删除。
+在本目录运行。文档与蓝图检查只需要 Python 3.9+；行为样例另需 JDK 17+、Node 和 TypeScript 4.9+ 的 `tsc`。不会联网安装依赖，临时编译产物自动删除。
 
 ```sh
 python3 -B scripts/check_citations.py
+python3 -B scripts/validate_blueprint.py resources/blueprint-template.md
 python3 -B -m unittest discover -s tests -v
 python3 -B tests/run_examples.py
 # 若 tsc 不在 PATH，可用：TSC=/absolute/path/to/tsc python3 -B tests/run_examples.py
 ```
 
-校验器检查节号存在、包内链接、标题/显式锚点、文件与读取路径的预算；不证明引用语义。A3 报告的是“活动卡 + 一张试金石 + 一个原语或一棵权衡树”的字节上界，不是模型 token 消耗。两份[可执行 Java](./examples/code/LockedSetHandle.java) / [TS](./examples/code/exportable.ts) 代码直接参与编译与行为测试；语言手册中的框架配置和设计草图需在目标项目单独验证。
+`check_citations.py` 检查节号存在、包内链接、标题/显式锚点、文件与按节读取预算；`validate_blueprint.py` 检查项目蓝图的头部字段枚举、`D/A/Q` 连续不删行编号及第 0 节统计与第 11–13 节表格的一致性。两份[可执行 Java](./examples/code/LockedSetHandle.java) / [TS](./examples/code/exportable.ts) 代码直接参与编译与行为测试；`references/source/part4.md` 仅供本地节号校验与按需核对引文（已通过 `.ignore` 排除出目录级模糊检索，对外公开二次分发时可按版权要求剥离）。
