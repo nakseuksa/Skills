@@ -1,6 +1,6 @@
-# Java 17+ / Spring Boot 存量系统逆向降噪与解剖指南
+# Java 8+ / 17+ / Spring Boot 存量系统逆向降噪与解剖指南
 
-> **适用范围**：存量 Java 17+（含 Spring Boot 2.x / 3.x、JPA/Hibernate、MyBatis）单体或模块化单体仓库。标记 `[§x.y]` 为原文原则，`[扩展]` 为 Spring 生态逆向技巧。
+> **适用范围**：存量 Java 8+ / 17+（含 Spring Boot 2.x / 3.x、JPA/Hibernate、MyBatis/MyBatis-Plus）单体或模块化单体仓库。标记 `[§x.y]` 为原文原则，`[扩展]` 为 Spring 生态逆向技巧。
 
 ---
 
@@ -12,9 +12,9 @@
 
 | 抽象层次 `[§24.3.1]` | Spring / Java 存量代码中的典型载体 | 逆向处理策略（折叠 vs 放大） |
 |---|---|---|
-| **① 应用层概念与推广**<br/>`[1+2]`（核心目标） | 领域实体、值对象（`record` / `Money`）、业务策略接口、核心领域服务、领域事件、业务状态枚举 | **🔍 重点放大（进入 S2/S3）**：还原概念词典、7 类角色与隐式不变式 |
+| **① 应用层概念与推广**<br/>`[1+2]`（核心目标） | 领域实体、值对象（`record` / `Money`）、业务策略接口、核心领域服务、领域事件、业务状态枚举、含状态守卫/计算规则的 SQL | **🔍 重点放大（进入 S2/S3）**：还原概念词典、7 类角色与隐式不变式 |
 | **② 系统与机器资源层**<br/>`[3+4]`（边界与契约） | `@RestController`、`@Scheduled`、`@KafkaListener` / `@RabbitListener`、`FeignClient`、Spring Security 过滤器链 | **📌 提取入口与出口（用于 S3 逆向 CRC 走查）**：将其视为界面类（角色 5 `[§25.6]`）或句柄代理（角色 6 `[§25.7]`），先记录触发的业务方法；若结论依赖路由、装配、事务或鉴权，再核对对应配置 |
-| **③ 底层语言与实现层**<br/>`[5+6]`（降噪折叠） | `@Configuration`、`*AutoConfiguration`、`*Properties`、MyBatis `*Mapper.xml`/生成类、JPA `*Specification` 拼装工具、通用 `Result/Page` 包装器 | **🙈 默认折叠忽略**：除非怀疑此处藏有隐式业务规则或性能瓶颈，否则不在架构地图中展开 |
+| **③ 底层语言与实现层**<br/>`[5+6]`（降噪折叠） | `@Configuration`、`*AutoConfiguration`、`*Properties`、纯 CRUD 样板映射（**注意**：含动态分支、乐观锁或状态流转 `WHERE` 守卫的 MyBatis `*Mapper.xml` 必须提回 S3 精读！）、通用 `Result/Page` 包装器 | **🙈 默认折叠忽略**：核实无业务规则后再折叠，不在架构地图中展开纯样板 |
 
 ### 识别物理包结构的真实形态（P01 `[§24.4 · 扩展]`）
 1. **按技术水平分包型（`controller / service / dao / entity`）**：
@@ -29,15 +29,16 @@
 
 ## 2. 穿透 Spring “隐式控制流与切面魔法”（S2 / S3 必查）`[§25.7 · 扩展]`
 
-Spring 大量使用运行时动态代理（角色 6 句柄类 `[§25.7]`）和事件反射，纯看静态方法调用链会漏掉关键行为。逆向追踪主链路（S3）时必须排查以下 5 类隐式链路：
+Spring 大量使用运行时动态代理（角色 6 句柄类 `[§25.7]`）和事件反射，纯看静态方法调用链会漏掉关键行为。逆向追踪主链路（S3）时必须排查以下 6 类隐式链路：
 
 | 隐式机制 | 静态阅读容易漏掉的真相 | 逆向勘探 `grep` 命令与检查点 |
 |---|---|---|
 | **1. `@Transactional` 代理边界** | 事务提交/回滚发生在代理外壳出口（P19 `[§25.7.1]`）；默认代理模式下，同类自调用不会经过被调方法的代理拦截；外层已有事务仍可能有效。需核实代理模式、传播配置与调用方向 | 搜索 `@Transactional`：标出事务边界覆盖的实体修改范围；检查是否存在同类方法自调用或大事务中夹杂远程 RPC 调用（一级性能隐患 `[§23.4.7]`） |
-| **2. `@EventListener` / `@TransactionalEventListener`** | `publisher.publishEvent(new OrderPaidEvent(...))` 看似只发了个对象，实则同步或异步触发了其他模块的监听器（隐式动作类 `[§25.5]`） | 搜索 `publishEvent` 与 `@EventListener` / `ApplicationListener`：将“事件发布者 → 事件类型 → 监听者”补全到 S1 组件依赖图与 S3 走查链中 |
-| **3. 自定义 AOP `@Aspect` 与拦截器** | 权限校验、租户隔离（ThreadLocal）、幂等锁、审计日志往往藏在 `@Around` / `@Before` 切面或 `HandlerInterceptor` 中 | 搜索 `@Aspect`、`@Around`、`ThreadLocal`：还原调用链入口被悄悄注入的前置条件与上下文状态（防 RL10 时序耦合踩坑） |
-| **4. JPA 脏检查（Dirty Checking）与级联** | 在 `@Transactional` 方法内调用 `entity.setXxx()` 后，可能在 flush 时生成 `UPDATE` 而不显式调用 `save`；要核实是否受管、事务和字段映射 | 对 JPA 实体：区分它是受管态（Managed）还是游离态；检查 `@OneToMany(cascade = ...)` 是否会在删除/修改主表时引发意外的级联写操作 |
-| **5. Bean 多实现注入与 `@Primary` / `@Qualifier`** | 接口 `PaymentGateway` 被注入为 `List<PaymentGateway>` 或 `Map<String, PaymentGateway>` 做运行时路由 | 搜索接口的所有 `implements` 类及 `@ConditionalOnProperty`：还原装配期策略（P15）与运行期路由表（`[§25.4.1]`） |
+| **2. `@EventListener` / `@TransactionalEventListener`** | `publisher.publishEvent(...)` 同步或异步触发其他模块监听器（隐式动作类 `[§25.5]`）；`AFTER_COMMIT` 阶段抛异常不会回滚已提交的主事务，而普通同步监听抛异常会连带回滚主事务 | 搜索 `publishEvent`、`@EventListener`、`@TransactionalEventListener`：补全“发布者 → 事件 → 监听者”边并核实提交阶段与异常传播关系 |
+| **3. 自定义 AOP `@Aspect` 与拦截器** | 权限校验、租户隔离（ThreadLocal）、分布式锁/幂等锁、审计日志往往藏在 `@Around` / `@Before` 切面或 `HandlerInterceptor` 中 | 搜索 `@Aspect`、`@Around`、`ThreadLocal`：还原调用链入口被悄悄注入的前置条件与上下文状态（防 RL10 时序耦合踩坑） |
+| **4. JPA 脏检查与级联** | 在 `@Transactional` 方法内调用 `entity.setXxx()` 后，可能在 flush 时生成 `UPDATE` 而不显式调用 `save`；要核实是否受管、事务和字段映射 | 对 JPA 实体：区分它是受管态（Managed）还是游离态；检查 `@OneToMany(cascade = ...)` 是否会在删除/修改主表时引发意外的级联写操作 |
+| **5. MyBatis XML 条件更新与拦截插件** | 状态流转校验、乐观锁（`version = version + 1`）、多租户条件与逻辑删除常藏在 `*Mapper.xml` 的 `<update>/<where>` 或 MyBatis `Interceptor` 中，Java 层看不到 `if` 守卫 | 打开对应 `*Mapper.xml` 核对 `<update>` 的 `WHERE` 条件及调用方是否检查返回影响行数 `rows == 0` |
+| **6. Bean 多实现注入与 `@Primary` / `@Qualifier`** | 接口 `PaymentGateway` 被注入为 `List<PaymentGateway>` 或 `Map<String, PaymentGateway>` 做运行时路由 | 搜索接口的所有 `implements` 类及 `@ConditionalOnProperty`：还原装配期策略（P15）与运行期路由表（`[§25.4.1]`） |
 
 ---
 
@@ -46,7 +47,7 @@ Spring 大量使用运行时动态代理（角色 6 句柄类 `[§25.7]`）和�
 ### 雷区 1：贫血 JPA/MyBatis 实体 + 3000 行过程式 Service（RL3 / RL4）
 - **现状特征**：`OrderEntity` 只有字段与 Lombok `@Data`（自动生成全字段 `public setter` 及包含可变关联的 `equals/hashCode`）；`OrderServiceImpl` 注入 12 个依赖，包含几十个百行事务脚本 `[§24.2.1]`。
 - **逆向解剖动作**：
-  1. 在 IDE / 终端搜索 `order.setStatus(` 等核心修改方法的所有调用点，绘制**实际状态流转图**；
+  1. 在 IDE / 终端搜索 `order.setStatus(` 及 Mapper SQL 更新点，绘制**实际状态流转图**；
   2. 对 `OrderServiceImpl` 执行 **`21-invariant-mining.md` 的“方法 × 依赖/字段”矩阵聚类**，找出隐藏在其中的 3–4 个独立业务子概念。
 
 ### 雷区 2：Lombok `@Data` / `@Builder` 破坏类不变式（RL10）
@@ -59,9 +60,9 @@ Spring 大量使用运行时动态代理（角色 6 句柄类 `[§25.7]`）和�
 
 ---
 
-## 4. 向 `pragmatic-ood-architect` 移交时的 Java 专项清单（S4 产出）
+## 4. 重构前 R0 移交的 Java 专项清单（S4 产出）
 
 当用户在 S4 决定对某模块启动重构时，在对话或已授权的地图第 10 节列出候选项及验证条件：
-1. **建议收回 `setter` 的核心实体与必须保护的隐式不变式列表**（准备改为 `record` 或带校验构造器的充血领域类 P06/P20）；
-2. **建议从上帝 Service 中按字段/依赖聚类拆出的新概念清单**（输入给 `architect` 的 A2）；
-3. **需要用 ArchUnit 封锁的包依赖环路列表**（输入给 `architect` 的 A4/A5）。
+1. **建议收回 `setter` 的核心实体与必须保护的隐式不变式列表**（准备改为带校验构造器的充血领域类，Java 17+ 可选 `record`，对应 P06/P20）；
+2. **建议从上帝 Service 中按字段/依赖聚类拆出的新概念清单**（标注残余共享字段与回归条件，供后续领域概念重组使用）；
+3. **需要通过构建或 ArchUnit 封锁的包依赖环路与隐式 `getBean` 旁路列表**（供后续模块边界固化使用）。

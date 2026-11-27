@@ -19,12 +19,12 @@
   - 字段默认值赋予与关联计算（例如：`this.remaining = this.total - this.used` 暗示了 `remaining + used == total` 的恒等不变式）。
 - **两阶段构造陷阱预警**：若发现某类使用无参构造器 `new Foo()` 创建后，必须在外部按特定顺序调用 `foo.initA()`、`foo.setB()` 才能正常工作，说明该类在构造完成瞬间**并未建立不变式**（标记为 RL10 时序耦合雷区）！
 
-### 水源 2：修改操作（Mutators）入口与出口的条件守卫 `[§24.3.7.1, §24.3.7.3]`
-- **勘探目标**：在贫血模型或过程式 Service 中，原本属于实体类的不变式和前/后置条件 `[§24.3.7.3]` 往往外溢到了 `XxxService` 的 `if-else` 分支里。
+### 水源 2：修改操作（Mutators）与 SQL 条件更新守卫 `[§24.3.7.1, §24.3.7.3]`
+- **勘探目标**：在贫血模型或过程式 Service 中，原本属于实体类的不变式和前/后置条件 `[§24.3.7.3]` 往往外溢到了 `XxxService` 的 `if-else` 分支或持久化更新条件里。
 - **代码特征**：
-  - 搜索修改该实体状态的所有位置（`entity.setXxx(...)` 或直接属性赋值）；
-  - 提取赋值前的守卫条件（如 `if (order.getStatus() != PAID || order.getRefundedAmount().compareTo(order.getPayAmount()) > 0) throw ...`）；
-  - **逆向还原隐式状态机**：将散落在多个 Service 方法里的 `status` 判断与赋值得出有向图，还原出该实体真实的**合法状态迁移图（State Transition Invariant）**。
+  - 搜索修改该实体状态的所有位置（`entity.setXxx(...)`、直接属性赋值、以及 MyBatis `*Mapper.xml` / `@Update` / Prisma `updateMany`）；
+  - 提取赋值前的守卫条件（如 `if (order.getStatus() != PAID ...)`），**特别核查 SQL `WHERE` 子句中的乐观锁与前置状态守卫**（如 `UPDATE orders SET status = 'REFUNDED' WHERE id = #{id} AND status = 'PAID' AND version = #{version}` 配合受影响行数判断）；
+  - **逆向还原隐式状态机**：将散落在 Service 与 Mapper SQL 里的 `status` 判断与赋值得出有向图，还原出该实体真实的**合法状态迁移图（State Transition Invariant）**。
 
 ### 水源 3：持久化 Schema 与序列化约束 `[扩展]`
 - **勘探目标**：当业务代码缺乏校验时，数据库表结构或接口 Schema 往往充当了最后一道状态不变式防线。

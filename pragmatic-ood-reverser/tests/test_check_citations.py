@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import unittest
@@ -31,19 +32,46 @@ class ValidatorTests(unittest.TestCase):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(check.ROOT / name, dest)
             lenses = root / 'references/30-reverse-lenses.md'
-            lenses.write_text(lenses.read_text().replace('id="RL1-RL5"', 'id="moved"') + '\n' + '大' * 9000)
+            lenses.write_text(
+                lenses.read_text(encoding='utf-8').replace('id="RL1-RL5"', 'id="moved"') + '\n' + '大' * 9000,
+                encoding='utf-8',
+            )
             skill = root / 'SKILL.md'
-            skill.write_text(skill.read_text() + '\n[broken](./not-there) §23.7[999]\n')
+            skill.write_text(
+                skill.read_text(encoding='utf-8') + '\n[broken](./not-there) §23.7[999] P99 RL99\n',
+                encoding='utf-8',
+            )
+            role_doc = root / 'references/20-role-anatomy.md'
+            role_doc.write_text(role_doc.read_text(encoding='utf-8') + '\n违反契约（L3）。\n', encoding='utf-8')
             errors = '\n'.join(check.validate(root)[0])
-            for msg in ('找不到标题或锚点', '无效本地路径', '无原文条目', 'S3: 路由为空或加载体积超预算'):
+            for msg in (
+                '找不到标题或锚点',
+                '无效本地路径',
+                '无原文条目',
+                '未定义的原语编号 P99',
+                '未定义的透镜编号 RL99',
+                '悬空未定义的编号 L3',
+                'S3: 路由为空或加载体积超预算',
+            ):
                 self.assertIn(msg, errors)
             lenses.unlink()
             self.assertIn('缺少必要文件', check.validate(root)[0][0])
 
+    def test_slim_distribution_validates_with_section_index_without_part4(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in (*check.REQUIRED, check.INDEX):
+                dest = root / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(check.ROOT / name, dest)
+            errors, loads, citations = check.validate(root)
+            self.assertEqual(errors, [])
+            self.assertEqual(set(loads), set(check.STAGE_KIB))
+            self.assertGreater(citations, 0)
+
     def test_example_evidence_locations_exist_in_fixtures(self):
-        import re
         for example in (check.ROOT / 'examples').glob('*.md'):
-            text = example.read_text()
+            text = example.read_text(encoding='utf-8')
             root = check.ROOT / re.search(r'`(examples/fixtures/(?:java|ts))`', text)[1]
             citations = re.findall(r'`([\w./-]+\.(?:java|ts)):L(\d+)(?:-L(\d+))?`', text)
             self.assertTrue(citations, example.name)
@@ -51,4 +79,7 @@ class ValidatorTests(unittest.TestCase):
                 with self.subTest(example=example.name, path=path, first=first):
                     self.assertLessEqual(1, int(first))
                     self.assertLessEqual(int(first), int(last or first))
-                    self.assertLessEqual(int(last or first), len((root/path).read_text().splitlines()))
+                    self.assertLessEqual(
+                        int(last or first),
+                        len((root / path).read_text(encoding='utf-8').splitlines()),
+                    )
