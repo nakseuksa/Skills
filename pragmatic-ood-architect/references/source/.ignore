@@ -1,3 +1,0 @@
-# 默认将原始长文排除出目录级模糊检索（如 rg <词> references/），防止淹没精炼参考卡片；
-# 需核对引文时请显式指定文件路径：rg <词> references/source/part4.md
-*
