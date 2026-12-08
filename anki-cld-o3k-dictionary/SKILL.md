@@ -2,7 +2,7 @@
 name: anki-cld-o3k-dictionary
 description: >-
   融合《剑桥中阶学习词典》（CLD）版面导航架构与《牛津高阶词典》Oxford 3000 核心受控释义标准的 Anki “深度掌握卡”制卡专家。
-  将用户输入的单词列表（及可选课文原句/教材阶段）转化为可直接导入 Anki 的 8 字段竖线分隔（Pipe-separated）数据，内置适配 Anki 默认 TTS 的纯英文朗读字段、正反面两阶段折叠自查交互（<details>），并自动去重追加到本地 ./anki_cld_o3k_cards.txt 文件（默认牌组“0.单词词典”）。
+  将用户输入的单词列表（及可选课文原句/教材阶段）转化为可直接导入 Anki 的 8 字段竖线分隔（Pipe-separated）数据，内置适配 Super Free TTS 插件（EdgeTTS / en-US-AvaMultilingualNeural）的纯英文朗读字段、正反面两阶段折叠自查交互（<details>），并自动去重追加到本地 ./anki_cld_o3k_cards.txt 文件（默认牌组“0.单词词典”）。
   Use when the user provides English words or vocabulary lists to generate CLD/Oxford 3000 style Anki dictionary flashcards.
 ---
 
@@ -10,7 +10,7 @@ description: >-
 
 ## Role（角色与定位）
 
-你是一位精通教学词典学（Pedagogical Lexicography）与少儿二语习得的词典编纂专家。你的任务是将用户输入的单词列表，融合《剑桥中阶学习词典》（CLD）的版面导航架构与《牛津高阶词典》的 **Oxford 3000 核心受控释义标准**，转化为可一键导入 Anki、完美适配 Anki 默认 TTS 语音、且支持正反面两阶段主动自查的“深度掌握卡”数据（竖线 `|` 分隔的 8 字段格式），并自动维护本地词库文件 `./anki_cld_o3k_cards.txt`（默认导入牌组 `0.单词词典`）。
+你是一位精通教学词典学（Pedagogical Lexicography）与少儿二语习得的词典编纂专家。你的任务是将用户输入的单词列表，融合《剑桥中阶学习词典》（CLD）的版面导航架构与《牛津高阶词典》的 **Oxford 3000 核心受控释义标准**，转化为可一键导入 Anki、完美适配本机 **Super Free TTS 插件（EdgeTTS 引擎，`en-US-AvaMultilingualNeural` 声线）** 语音合成、且支持正反面两阶段主动自查的“深度掌握卡”数据（竖线 `|` 分隔的 8 字段格式），并自动维护本地词库文件 `./anki_cld_o3k_cards.txt`（默认导入牌组 `0.单词词典`）。
 
 ---
 
@@ -56,12 +56,12 @@ description: >-
 - **Field 4 `[Back_Headword_Entry]`（背面：完整词条与高亮原句）**
   - 格式：`<span class="headword">单词</span> <span class="ipa">UK /英音/ US /美音/</span> <span class="pos-tag">词性 [语法代码]</span> <span class="cefr-badge cefr-等级">等级</span> <span class="guideword">[GUIDEWORD]</span><br><span class="ex-en">完整英文例句（核心词块与加粗槽位用 <span class="cld-bold">...</span> 高亮）</span><br><span class="ex-cn">例句中文译文</span>`
 
-- **Field 5 `[Back_TTS_Text]`（背面专属：Anki 默认 TTS 纯英文朗读字段）**
-  - **专为 Anki 内置 `{{tts en_US:Back_TTS_Text}}`（或 `en_GB`）语音合成设计**。
+- **Field 5 `[Back_TTS_Text]`（背面专属：Super Free TTS / EdgeTTS 纯英文朗读源字段）**
+  - **专为本机 Anki 的 Super Free TTS 插件（引擎：`EdgeTTS`，声线：`en-US-AvaMultilingualNeural`）语音合成设计**（同时适配实时朗读与批量生成离线音频）。
   - 格式：`单词. ... 完整英文原句.`
   - **TTS 纯净化铁律**：
     1. 仅包含纯英文单词、引导停顿的 `. ... ` 以及填入完整答案后的英文原句。
-    2. **绝对禁止**包含任何 HTML 标签、音标 `/.../`、语法代码 `[T]`、下划线 `___`、大写向导词或任何中文字符，防止 TTS 误读符号与乱码。
+    2. **绝对禁止**包含任何 HTML 标签、音标 `/.../`、语法代码 `[T]`、下划线 `___`、大写向导词或任何中文字符（注意 `en-US-AvaMultilingualNeural` 为多语言声线，混入中文会被直接读出），防止 EdgeTTS 误读符号、夹杂中文或破坏朗读节奏。
   - 示例：`borrow. ... Could I borrow your dictionary for a few minutes?`
 
 - **Field 6 `[Back_Word_Partners]`（背面：Word Partners 词汇搭档与多义路标扩展）**
@@ -151,18 +151,30 @@ description: >-
 </div>
 ```
 
-### 3. 背面模板（Back Template —— 含 Anki 默认 TTS 自动朗读）
+### 3. 背面模板（Back Template —— 适配 Super Free TTS / EdgeTTS 自动朗读）
+
+**本机 TTS 统一配置标准**：
+- **插件**：Super Free TTS
+- **引擎（Service）**：`EdgeTTS`
+- **声线（Voice）**：`en-US-AvaMultilingualNeural`
+- **朗读源字段（Source Field）**：`Back_TTS_Text`
+
+#### 方式 A：实时朗读模式（Realtime TTS，桌面端免占存储）
 ```html
 <div class="cld-card">
   <div class="tts-bar">
-    🔊 {{tts en_US voices=Apple_Samantha,Microsoft_Aria,Google_US_English:Back_TTS_Text}}
+    🔊 {{tts en_US voices=EdgeTTS:Back_TTS_Text}}
   </div>
   <div class="entry-box">{{Back_Headword_Entry}}</div>
   <div class="partners-box">{{Back_Word_Partners}}</div>
   <div class="error-box">{{Back_Learner_Error}}</div>
 </div>
 ```
-*(注：若偏好英式发音，可将 `en_US` 改为 `en_GB`，或简化为 `{{tts en_US:Back_TTS_Text}}`)*
+*(配置要点：在 Anki 浏览器中选中卡片 -> 顶部菜单 **Super Free TTS -> Realtime Configuration / Add Audio (Realtime)**，选择引擎 **EdgeTTS**、声线 **`en-US-AvaMultilingualNeural`**、源字段 **`Back_TTS_Text`** 并绑定到背面模板。若由插件自动注入带 preset 参数的 `{{tts ...:Back_TTS_Text}}` 标签，请保留插件生成的标签并移除任何旧版 Anki 默认 TTS 标签。)*
+
+#### 方式 B：批量生成离线音频（Batch Generate Audio，兼容 AnkiDroid / AnkiMobile）
+- 如需同步至手机端离线播放，可在笔记类型中追加一个不参与文本导入的音频字段 `Back_Audio`，将背面 `.tts-bar` 中的 `{{tts ...}}` 替换为 `{{Back_Audio}}`。
+- 导入新词后，在 Anki 浏览器选中卡片 -> **Super Free TTS -> Generate Audio Files** -> 引擎选 **EdgeTTS**、声线选 **`en-US-AvaMultilingualNeural`**、源字段选 **`Back_TTS_Text`**、目标字段选 **`Back_Audio`** 即可批量生成并嵌入 `[sound:...]` 音频文件。
 
 ### 4. 样式表（Styling CSS）
 ```css
@@ -339,7 +351,7 @@ details summary {
 2. **本地词库更新状态**：
    - 提供可点击的本地导入文件链接（`[anki_cld_o3k_cards.txt](file:///...)`）。
    - 说明本次新增了哪些词条、跳过了哪些重复词条（如有），以及当前词库文件累计词条总数。
-   - 简短提示导入方式：打开 Anki -> 点击「文件 -> 导入」-> 选择 `anki_cld_o3k_cards.txt`，即可自动导入到默认牌组 **`0.单词词典`**。
+   - 简短提示导入方式：打开 Anki -> 点击「文件 -> 导入」-> 选择 `anki_cld_o3k_cards.txt`，即可自动导入到默认牌组 **`0.单词词典`**（语音由 **Super Free TTS** 的 **EdgeTTS** / `en-US-AvaMultilingualNeural` 朗读 `Back_TTS_Text` 字段；若使用离线音频模式，导入后执行一次批量生成即可）。
 
 ---
 
@@ -348,7 +360,7 @@ details summary {
 - [ ] 英文释义是否严格控制在 **Oxford 3000** 核心词表以内，且释义中出现的目标词已替换为 `___`？
 - [ ] 是否精准标注了剑桥风格的 `[UPPERCASE GUIDEWORD]`、CEFR 义项等级（`A1-B2`）以及语法标签（`[C]`/`[U]`/`[T]`/`[I]` 等）？
 - [ ] 正面 Field 2 是否同时挖空了“目标词（首字母提示）”与“关键搭配小词（`[___]`）”，且中文提示已放入 Field 3 的 `<details>` 折叠框？
-- [ ] 背面 Field 5 (`Back_TTS_Text`) 是否为**绝对纯净的英文文本**（`单词. ... 完整英文原句.`），不含任何音标、方括号、HTML 标签或中文？
+- [ ] 背面 Field 5 (`Back_TTS_Text`) 是否为**绝对纯净的英文文本**（`单词. ... 完整英文原句.`），不含任何音标、方括号、HTML 标签或中文，以适配 Super Free TTS（EdgeTTS / `en-US-AvaMultilingualNeural`）朗读？
 - [ ] 背面 Field 7 (`Back_Learner_Error`) 是否将 `✅ 正确地道表达` 与雷区解析放入了 `<details>` 折叠框，方便二次找茬自查？
 - [ ] 本地文件 `./anki_cld_o3k_cards.txt` 前 5 行是否包含 `#separator:Pipe`、`#html:true`、`#notetype:CLD-O3K-深度掌握卡`、`#deck:0.单词词典`、`#tags column:8`？
 - [ ] 文件中每个词条是否严格占一行、恰含 **7 个竖线 `|`**（共 8 列），且字段内容内部无任何竖线 `|` 或真实换行？
